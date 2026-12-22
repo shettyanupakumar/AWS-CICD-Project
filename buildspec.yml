@@ -1,21 +1,47 @@
+
 version: 0.2
+
+env:
+  variables:
+    AWS_DEFAULT_REGION: eu-north-1
+    IMAGE_NAME: simple-python-flask
+    DOCKERHUB_USER: shettyanupa
+
+  parameter-store:
+    DOCKERHUB_TOKEN: /cicd-project/dockerhub/token
 
 phases:
   install:
     runtime-versions:
       python: 3.12
     commands:
+      - echo "Installing Python dependencies"
       - pip install -r requirements.txt
+
+  pre_build:
+    commands:
+      - echo "Logging in to Docker Hub"
+      - echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
 
   build:
     commands:
+      - echo "Running Python tests"
       - python -m pytest -v
+      - echo "Building Docker image"
+      - docker build -t "$DOCKERHUB_USER/$IMAGE_NAME:latest" .
+      - echo "Docker image built successfully"
 
   post_build:
     commands:
+      - echo "Pushing Docker image to Docker Hub"
+      - docker push "$DOCKERHUB_USER/$IMAGE_NAME:latest"
       - echo "Build completed successfully"
 
 artifacts:
   files:
+    - appspec.yml
     - app.py
+    - Dockerfile
     - requirements.txt
+    - scripts/**/*
+  discard-paths: no
